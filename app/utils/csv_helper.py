@@ -1,51 +1,54 @@
 import csv
 import io
 
+REQUIRED_COLUMNS = {"StudentID", "Name", "Department", "Section"}
+
+
 def parse_student_csv(csv_content: str) -> list[dict]:
     """
-    Parses a CSV string of student data.
-    Expected header: StudentID, Name, Department, Section
-    Returns a list of dicts.
+    Parses CSV content into a list of student dicts.
+    Validates required columns, strips whitespace, and skips blank rows.
+    Raises ValueError for malformed input.
     """
-    # Use io.StringIO to read the string like a file
-    f = io.StringIO(csv_content.strip())
-    reader = csv.DictReader(f)
-    
+    reader = csv.DictReader(io.StringIO(csv_content))
+
+    if reader.fieldnames is None:
+        raise ValueError("CSV file is empty or has no header row.")
+
+    # Normalise header names (strip surrounding whitespace)
+    normalised_headers = {h.strip() for h in reader.fieldnames}
+    missing = REQUIRED_COLUMNS - normalised_headers
+    if missing:
+        raise ValueError(
+            f"CSV is missing required columns: {', '.join(sorted(missing))}. "
+            f"Expected: {', '.join(sorted(REQUIRED_COLUMNS))}"
+        )
+
     students = []
-    
-    # Normalize headers
-    fieldnames = reader.fieldnames if reader.fieldnames else []
-    headers_map = {}
-    for header in fieldnames:
-        clean = header.strip().lower()
-        if clean in ("studentid", "student_id", "student id"):
-            headers_map["student_id"] = header
-        elif clean in ("name", "fullname", "full name", "full_name"):
-            headers_map["full_name"] = header
-        elif clean in ("department", "dept"):
-            headers_map["department"] = header
-        elif clean in ("section", "sec"):
-            headers_map["section"] = header
+    for row_num, row in enumerate(reader, start=2):  # row 1 = header
+        # Strip whitespace from every field value
+        row = {k.strip(): (v.strip() if v else "") for k, v in row.items()}
 
-    required_keys = {"student_id", "full_name", "department", "section"}
-    if not required_keys.issubset(headers_map.keys()):
-        missing = required_keys - headers_map.keys()
-        raise ValueError(f"Invalid CSV structure. Missing columns: {', '.join(missing)}")
+        # Skip completely blank rows
+        if not any(row.values()):
+            continue
 
-    for row_idx, row in enumerate(reader, start=1):
-        student_id = row.get(headers_map["student_id"], "").strip()
-        full_name = row.get(headers_map["full_name"], "").strip()
-        department = row.get(headers_map["department"], "").strip()
-        section = row.get(headers_map["section"], "").strip()
+        student_id = row.get("StudentID", "")
+        full_name  = row.get("Name", "")
 
-        if not student_id or not full_name or not department or not section:
-            raise ValueError(f"Missing values at row {row_idx}: all fields must be populated.")
+        if not student_id:
+            raise ValueError(f"Row {row_num}: StudentID is required and cannot be blank.")
+        if not full_name:
+            raise ValueError(f"Row {row_num}: Name is required and cannot be blank.")
 
         students.append({
             "student_id": student_id,
-            "full_name": full_name,
-            "department": department,
-            "section": section
+            "full_name":  full_name,
+            "department": row.get("Department", ""),
+            "section":    row.get("Section", ""),
         })
+
+    if not students:
+        raise ValueError("CSV file contains no student data rows.")
 
     return students
