@@ -68,9 +68,7 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
     active_sessions = db.query(AttendanceSession).order_by(AttendanceSession.start_time.desc()).limit(5).all()
     
     sessions_list = []
-    now = datetime.datetime.utcnow() # we store times in UTC or local, let's be consistent.
-    # In SQLite, we can store timezone-naive datetimes representing local time.
-    # The laptop is run locally, so local time is fine!
+    # Use local time consistently; SQLite stores timezone-naive datetimes in local time
     now_local = datetime.datetime.now()
 
     for s in active_sessions:
