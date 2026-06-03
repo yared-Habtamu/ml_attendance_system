@@ -126,9 +126,13 @@ async def submit_attendance(
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Database error saving record: {str(e)}")
 
+    # Confidence score: convert distance to 0-100% (lower distance = higher confidence)
+    confidence_pct = round((1.0 - distance) * 100, 1)
+
     return {
         "status": "success",
         "message": f"Attendance marked successfully! Status: {status}",
         "checkin_time": now.strftime("%H:%M:%S"),
-        "attendance_status": status
+        "attendance_status": status,
+        "face_match_confidence": f"{confidence_pct}%",
     }
