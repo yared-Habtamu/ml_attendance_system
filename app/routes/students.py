@@ -131,3 +131,43 @@ def get_unregistered_students(db: Session = Depends(get_db)):
             "section": s.section
         } for s in unregistered
     ]
+
+
+@router.get("/search", response_model=List[dict])
+def search_students(
+    q: str = "",
+    department: str = "",
+    section: str = "",
+    db: Session = Depends(get_db),
+):
+    """
+    Search / filter students by name, department, and/or section.
+    All parameters are optional and use case-insensitive partial matching.
+
+    Query params:
+        q          - partial match against full_name
+        department - partial match against department field
+        section    - partial match against section field
+    """
+    query = db.query(Student)
+
+    if q:
+        query = query.filter(Student.full_name.ilike(f"%{q}%"))
+    if department:
+        query = query.filter(Student.department.ilike(f"%{department}%"))
+    if section:
+        query = query.filter(Student.section.ilike(f"%{section}%"))
+
+    students = query.order_by(Student.full_name).all()
+    registered_ids = {row[0] for row in db.query(FaceProfile.student_id).all()}
+
+    return [
+        {
+            "student_id":      s.student_id,
+            "full_name":       s.full_name,
+            "department":      s.department,
+            "section":         s.section,
+            "face_registered": s.student_id in registered_ids,
+        }
+        for s in students
+    ]
