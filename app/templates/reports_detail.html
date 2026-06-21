@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Session Details - SmartAttendance{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <a href="/reports" style="color: var(--accent); text-decoration: none; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.3rem; margin-bottom: 0.5rem;">
+            <i class="fa-solid fa-arrow-left"></i> Back to Reports
+        </a>
+        <h2 style="font-size: 1.75rem; margin-bottom: 0.25rem; background: linear-gradient(135deg, var(--text-primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+            {{ session.course.course_code }} - {{ session.course.course_name }}
+        </h2>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">
+            Session Date: {{ session.session_date.strftime("%Y-%m-%d") }} | Run Time: {{ session.start_time.strftime("%H:%M") }} - {{ session.end_time.strftime("%H:%M") }}
+        </p>
+    </div>
+    <div>
+        <a href="/reports/export/{{ session.id }}" class="btn btn-primary">
+            <i class="fa-solid fa-file-csv"></i> Export CSV
+        </a>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid" style="margin-bottom: 2rem;">
+    <div class="stat-card glass">
+        <div class="stat-icon primary">
+            <i class="fa-solid fa-clipboard-user"></i>
+        </div>
+        <div class="stat-info">
+            <div class="stat-value">{{ records|length }}</div>
+            <div class="stat-label">Total Submissions</div>
+        </div>
+    </div>
+    <div class="stat-card glass">
+        <div class="stat-icon success">
+            <i class="fa-solid fa-user-check"></i>
+        </div>
+        <div class="stat-info">
+            <div class="stat-value">{{ present_count }}</div>
+            <div class="stat-label">Present</div>
+        </div>
+    </div>
+    <div class="stat-card glass">
+        <div class="stat-icon warning">
+            <i class="fa-solid fa-user-clock"></i>
+        </div>
+        <div class="stat-info">
+            <div class="stat-value">{{ late_count }}</div>
+            <div class="stat-label">Late</div>
+        </div>
+    </div>
+    <div class="stat-card glass">
+        <div class="stat-icon danger">
+            <i class="fa-solid fa-user-xmark"></i>
+        </div>
+        <div class="stat-info">
+            <div class="stat-value">{{ absent_count }}</div>
+            <div class="stat-label">Absent</div>
+        </div>
+    </div>
+</div>
+
+<div class="panel glass">
+    <div class="panel-header">
+        <h3 class="panel-title"><i class="fa-solid fa-user-group" style="color: var(--accent);"></i> Verified Attendees</h3>
+    </div>
+
+    <div class="table-wrapper">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Student ID</th>
+                    <th>Full Name</th>
+                    <th>Department</th>
+                    <th>Section</th>
+                    <th>Check-in Time</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if records %}
+                    {% for r in records %}
+                    <tr>
+                        <td><strong>{{ r.student.student_id }}</strong></td>
+                        <td>{{ r.student.full_name }}</td>
+                        <td>{{ r.student.department }}</td>
+                        <td>{{ r.student.section }}</td>
+                        <td>{{ r.checkin_time.strftime("%H:%M:%S") }}</td>
+                        <td>
+                            {% if r.status == 'Present' %}
+                                <span class="badge badge-success">Present</span>
+                            {% elif r.status == 'Late' %}
+                                <span class="badge badge-warning">Late</span>
+                            {% else %}
+                                <span class="badge badge-danger">Absent</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 3rem 1rem;">
+                            No student checked in for this session yet.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

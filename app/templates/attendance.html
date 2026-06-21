@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+
+{% block title %}Student Check-in - SmartAttendance{% endblock %}
+
+{% block extra_head %}
+<style>
+    body {
+        background-image: radial-gradient(circle at 50% 10%, rgba(6, 182, 212, 0.08) 0%, transparent 50%);
+    }
+    .navbar {
+        display: none;
+    }
+    .container {
+        max-width: 600px;
+        margin: 2rem auto;
+    }
+    .attendance-card {
+        padding: 2.5rem 2rem;
+        text-align: center;
+    }
+    .active-session-banner {
+        border-radius: 12px;
+        padding: 1rem 1.25rem;
+        margin-bottom: 2rem;
+        background-color: rgba(99, 102, 241, 0.1);
+        border: 1px solid rgba(99, 102, 241, 0.2);
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        align-items: center;
+    }
+    #photo-preview-container {
+        width: 100%;
+        max-width: 480px;
+        margin: 0 auto 1.5rem auto;
+        aspect-ratio: 4/3;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 2px solid var(--border-color);
+        display: none;
+        background-color: #000;
+    }
+    #photo-preview-container img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="attendance-card glass">
+    <div style="margin-bottom: 2rem;">
+        <h2 style="font-size: 1.75rem; margin-bottom: 0.5rem; background: linear-gradient(135deg, var(--text-primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+            Daily Attendance Check-in
+        </h2>
+        <p style="color: var(--text-secondary); font-size: 0.95rem;">Verify your identity to check-in for class.</p>
+    </div>
+
+    <!-- Alert Box -->
+    <div id="alert-box" style="display: none; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.95rem; font-weight: 500; text-align: left;"></div>
+
+    {% if active_session %}
+        <div class="active-session-banner">
+            <span style="font-size: 0.8rem; text-transform: uppercase; color: var(--accent); letter-spacing: 0.05em; font-weight: 600;">Active Class Session</span>
+            <strong style="font-size: 1.2rem; color: var(--text-primary);">{{ active_session.course.course_code }} - {{ active_session.course.course_name }}</strong>
+            <span style="font-size: 0.85rem; color: var(--text-secondary);">
+                Session started at {{ active_session.start_time.strftime("%H:%M") }} (Closes at {{ active_session.end_time.strftime("%H:%M") }})
+            </span>
+        </div>
+
+        <form id="checkin-form">
+            <input type="hidden" name="session_id" id="session_id" value="{{ active_session.id }}">
+
+            <!-- Step 1: Select Student Identity -->
+            <div id="step-1-container">
+                <div class="form-group" style="text-align: left; margin-bottom: 2rem;">
+                    <label class="form-label">Select Your Identity</label>
+                    <select name="student_id" id="student_id" class="form-select" required>
+                        <option value="">Choose your Name / ID...</option>
+                        {% for s in students %}
+                        <option value="{{ s.student_id }}">{{ s.full_name }} ({{ s.student_id }}) - {{ s.department }}</option>
+                        {% endfor %}
+                    </select>
+                    <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.5rem;">
+                        Can't find your name? Ensure you have completed the Day 1 registration first.
+                    </p>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="proceedToCamera()" style="width: 100%;">
+                    Next: Verify Face <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+
+            <!-- Step 2: Camera Capture -->
+            <div id="step-2-container" style="display: none;">
+                <!-- Live Video -->
+                <div class="camera-container" id="camera-box">
+                    <video id="video" autoplay playsinline></video>
+                    <div class="camera-overlay">
+                        <div class="face-guide"></div>
+                    </div>
+                </div>
+
+                <!-- Captured Selfie Image -->
+                <div id="photo-preview-container">
+                    <img id="photo-preview" src="" alt="Selfie Preview">
+                </div>
+
+                <div style="display: flex; gap: 1rem; justify-content: center; margin-bottom: 1.5rem; margin-top: 1rem;">
+                    <button type="button" id="back-btn" class="btn btn-secondary" onclick="backToStep1()"><i class="fa-solid fa-arrow-left"></i> Back</button>
+                    
+                    <button type="button" id="capture-btn" class="btn btn-primary pulse-primary" onclick="captureSelfie()">
+                        <i class="fa-solid fa-camera"></i> Capture Selfie
+                    </button>
+                    
+                    <button type="button" id="retake-btn" class="btn btn-secondary" style="display: none;" onclick="retakePhoto()">
+                        <i class="fa-solid fa-rotate-left"></i> Retake
+                    </button>
+                </div>
+
+                <button type="button" id="submit-checkin-btn" class="btn btn-success" style="width: 100%; display: none;" onclick="submitAttendance()">
+                    <i class="fa-solid fa-check-to-slot"></i> Submit & Verify
+                </button>
+            </div>
+        </form>
+    {% else %}
+        <div style="padding: 3rem 1rem;">
+            <i class="fa-solid fa-user-clock" style="font-size: 3.5rem; color: var(--text-secondary); margin-bottom: 1.5rem;"></i>
+            <h3 style="margin-bottom: 0.5rem; font-size: 1.3rem;">No Active Session</h3>
+            <p style="color: var(--text-secondary); font-size: 0.95rem; max-width: 400px; margin: 0 auto;">
+                The teacher has not started any attendance session yet, or the last session has expired. Please wait for the teacher to start a session.
+            </p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Hidden Canvas -->
+<canvas id="canvas" style="display: none;"></canvas>
+{% endblock %}
+
+{% block extra_js %}
+{% if active_session %}
+<script>
+    let stream = null;
+    let photoBlob = null;
+
+    const constraints = {
+        video: {
+            facingMode: "user",
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+        },
+        audio: false
+    };
+
+    function showAlert(message, type) {
+        const alertBox = document.getElementById('alert-box');
+        alertBox.innerText = message;
+        alertBox.style.display = 'block';
+        if (type === 'success') {
+            alertBox.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+            alertBox.style.color = 'var(--success)';
+            alertBox.style.border = '1px solid rgba(16, 185, 129, 0.25)';
+        } else {
+            alertBox.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.color = 'var(--danger)';
+            alertBox.style.border = '1px solid rgba(239, 68, 68, 0.25)';
+        }
+        alertBox.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function clearAlert() {
+        document.getElementById('alert-box').style.display = 'none';
+    }
+
+    function proceedToCamera() {
+        const studentSelect = document.getElementById('student_id');
+        if (!studentSelect.value) {
+            alert("Please select your identity first!");
+            return;
+        }
+
+        clearAlert();
+        document.getElementById('step-1-container').style.display = 'none';
+        document.getElementById('step-2-container').style.display = 'block';
+        
+        startCamera();
+    }
+
+    function backToStep1() {
+        stopCamera();
+        document.getElementById('step-2-container').style.display = 'none';
+        document.getElementById('step-1-container').style.display = 'block';
+        retakePhoto();
+    }
+
+    async function startCamera() {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+            const video = document.getElementById('video');
+            video.srcObject = stream;
+        } catch (err) {
+            showAlert("Could not access camera. Please make sure camera permissions are allowed.", "error");
+            console.error("Camera access error: ", err);
+        }
+    }
+
+    function stopCamera() {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+    }
+
+    function captureSelfie() {
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+
+        // Capture mirror image for selfie feel
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        ctx.setTransform(1,0,0,1,0,0);
+
+        canvas.toBlob((blob) => {
+            photoBlob = blob;
+            const photoUrl = URL.createObjectURL(blob);
+            
+            // Show preview img and hide video
+            document.getElementById('camera-box').style.display = 'none';
+            const previewContainer = document.getElementById('photo-preview-container');
+            previewContainer.style.display = 'block';
+            document.getElementById('photo-preview').src = photoUrl;
+
+            // Toggle buttons
+            document.getElementById('capture-btn').style.display = 'none';
+            document.getElementById('back-btn').style.display = 'none';
+            document.getElementById('retake-btn').style.display = 'inline-flex';
+            document.getElementById('submit-checkin-btn').style.display = 'block';
+            
+            stopCamera();
+        }, 'image/jpeg', 0.9);
+    }
+
+    function retakePhoto() {
+        photoBlob = null;
+        document.getElementById('photo-preview-container').style.display = 'none';
+        document.getElementById('camera-box').style.display = 'block';
+
+        document.getElementById('retake-btn').style.display = 'none';
+        document.getElementById('submit-checkin-btn').style.display = 'none';
+        document.getElementById('capture-btn').style.display = 'inline-flex';
+        document.getElementById('back-btn').style.display = 'inline-flex';
+
+        startCamera();
+    }
+
+    async function submitAttendance() {
+        const studentId = document.getElementById('student_id').value;
+        const sessionId = document.getElementById('session_id').value;
+        if (!studentId || !photoBlob) return;
+
+        const formData = new FormData();
+        formData.append('student_id', studentId);
+        formData.append('session_id', sessionId);
+        formData.append('photo', photoBlob, 'selfie.jpg');
+
+        const submitBtn = document.getElementById('submit-checkin-btn');
+        const retakeBtn = document.getElementById('retake-btn');
+        
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Verifying Identity...`;
+        retakeBtn.disabled = true;
+
+        try {
+            const response = await fetch('/attendance/submit', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            if (response.ok) {
+                showAlert(data.message, "success");
+                // Hide capture layout
+                document.getElementById('step-2-container').style.display = 'none';
+                
+                // Clear the form and remove the student from select dropdown
+                const select = document.getElementById('student_id');
+                select.remove(select.selectedIndex);
+            } else {
+                showAlert(data.detail || "Verification failed.", "error");
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i class="fa-solid fa-check-to-slot"></i> Submit & Verify`;
+                retakeBtn.disabled = false;
+                retakePhoto();
+            }
+        } catch (err) {
+            showAlert("Connection error: " + err.message, "error");
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = `<i class="fa-solid fa-check-to-slot"></i> Submit & Verify`;
+            retakeBtn.disabled = false;
+        }
+    }
+</script>
+{% endif %}
+{% endblock %}

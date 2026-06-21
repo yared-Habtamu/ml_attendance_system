@@ -1,0 +1,48 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Project-specific databases and WAL files
+attendance.db
+attendance.db-journal
+attendance.db-wal
+attendance.db-shm
+
+# Project-specific logs
+*.log
+
+# Large download files
+*.tar.gz
+
+# Bootstrap script
+get-pip.py
+
+# Ignore uploads and encodings, but keep the directory via .gitkeep
+app/static/uploads/*
+!app/static/uploads/.gitkeep
+app/static/encodings/*
+!app/static/encodings/.gitkeep
+
+# IDE settings
+.vscode/
+.idea/
+.project
+.pydevproject
+.settings/
+
+# OS files
+.DS_Store
+Thumbs.db

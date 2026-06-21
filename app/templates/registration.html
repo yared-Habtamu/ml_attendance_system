@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+
+{% block title %}Day 1 Face Registration - SmartAttendance{% endblock %}
+
+{% block extra_head %}
+<style>
+    body {
+        background-image: radial-gradient(circle at 50% 10%, rgba(99, 102, 241, 0.08) 0%, transparent 50%);
+    }
+    .navbar {
+        display: none; /* Hide navbar on registration/attendance pages to keep student screen focused */
+    }
+    .container {
+        max-width: 600px;
+        margin: 2rem auto;
+    }
+    .reg-card {
+        padding: 2.5rem 2rem;
+        text-align: center;
+    }
+    .step-indicator {
+        display: flex;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-bottom: 1.5rem;
+    }
+    .step {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background-color: var(--border-color);
+    }
+    .step.active {
+        background-color: var(--accent);
+        box-shadow: 0 0 8px var(--accent);
+    }
+    #photo-counter {
+        margin: 0.5rem 0 1rem 0;
+        font-weight: 600;
+        color: var(--accent);
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="reg-card glass">
+    <div style="margin-bottom: 2rem;">
+        <h2 style="font-size: 1.75rem; margin-bottom: 0.5rem; background: linear-gradient(135deg, var(--text-primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+            Day 1 Face Registration
+        </h2>
+        <p style="color: var(--text-secondary); font-size: 0.95rem;">Register your facial profile to enable daily attendance marking.</p>
+    </div>
+
+    <!-- Error/Success alerts -->
+    <div id="alert-box" style="display: none; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.95rem; font-weight: 500;"></div>
+
+    <form id="reg-form">
+        <!-- Step 1: Select Student ID -->
+        <div id="step-1-container">
+            <div class="form-group" style="text-align: left; margin-bottom: 2rem;">
+                <label class="form-label">Select Your Identity</label>
+                <select name="student_id" id="student_id" class="form-select" required>
+                    <option value="">Choose your Name / ID...</option>
+                    {% for s in students %}
+                    <option value="{{ s.student_id }}">{{ s.full_name }} ({{ s.student_id }}) - {{ s.department }} Sec {{ s.section }}</option>
+                    {% endfor %}
+                </select>
+                <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.5rem; line-height: 1.4;">
+                    If your name is not on the list, please ask the teacher to import your details first.
+                </p>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="proceedToCamera()" style="width: 100%;">
+                Next: Open Camera <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </div>
+
+        <!-- Step 2: Camera & Capturing -->
+        <div id="step-2-container" style="display: none;">
+            <div class="step-indicator">
+                <div class="step active" id="step-dot-1"></div>
+                <div class="step" id="step-dot-2"></div>
+                <div class="step" id="step-dot-3"></div>
+            </div>
+            
+            <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.8rem;" id="capture-instructions">
+                Center your face in the oval and look straight at the camera.
+            </p>
+
+            <div class="camera-container">
+                <video id="video" autoplay playsinline></video>
+                <div class="camera-overlay">
+                    <div class="face-guide"></div>
+                </div>
+            </div>
+
+            <div id="photo-counter">Photo 1 of 3</div>
+
+            <div style="display: flex; gap: 1rem; justify-content: center; margin-bottom: 1.5rem;">
+                <button type="button" class="btn btn-secondary" onclick="backToStep1()"><i class="fa-solid fa-arrow-left"></i> Back</button>
+                <button type="button" id="capture-btn" class="btn btn-primary pulse-primary" onclick="capturePhoto()">
+                    <i class="fa-solid fa-camera"></i> Capture Photo
+                </button>
+            </div>
+
+            <div class="photo-preview-grid">
+                <div class="photo-preview-box" id="preview-1">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary);">Photo 1</span>
+                </div>
+                <div class="photo-preview-box" id="preview-2">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary);">Photo 2</span>
+                </div>
+                <div class="photo-preview-box" id="preview-3">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary);">Photo 3</span>
+                </div>
+            </div>
+
+            <button type="button" id="submit-reg-btn" class="btn btn-primary" style="width: 100%; display: none;" onclick="submitRegistration()">
+                <i class="fa-solid fa-user-check"></i> Complete Registration
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Hidden Canvas for capturing -->
+<canvas id="canvas" style="display: none;"></canvas>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let stream = null;
+    let photos = [];
+    const maxPhotos = 3;
+
+    const constraints = {
+        video: {
+            facingMode: "user",
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+        },
+        audio: false
+    };
+
+    function showAlert(message, type) {
+        const alertBox = document.getElementById('alert-box');
+        alertBox.innerText = message;
+        alertBox.style.display = 'block';
+        if (type === 'success') {
+            alertBox.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+            alertBox.style.color = 'var(--success)';
+            alertBox.style.border = '1px solid rgba(16, 185, 129, 0.25)';
+        } else {
+            alertBox.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+            alertBox.style.color = 'var(--danger)';
+            alertBox.style.border = '1px solid rgba(239, 68, 68, 0.25)';
+        }
+        alertBox.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function clearAlert() {
+        document.getElementById('alert-box').style.display = 'none';
+    }
+
+    function proceedToCamera() {
+        const studentSelect = document.getElementById('student_id');
+        if (!studentSelect.value) {
+            alert("Please select your identity first!");
+            return;
+        }
+        
+        clearAlert();
+        document.getElementById('step-1-container').style.display = 'none';
+        document.getElementById('step-2-container').style.display = 'block';
+        
+        startCamera();
+    }
+
+    function backToStep1() {
+        stopCamera();
+        document.getElementById('step-2-container').style.display = 'none';
+        document.getElementById('step-1-container').style.display = 'block';
+        resetPhotos();
+    }
+
+    async function startCamera() {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+            const video = document.getElementById('video');
+            video.srcObject = stream;
+        } catch (err) {
+            showAlert("Could not access camera. Please make sure camera permissions are allowed and you are using HTTPS or localhost.", "error");
+            console.error("Camera error: ", err);
+        }
+    }
+
+    function stopCamera() {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+    }
+
+    function resetPhotos() {
+        photos = [];
+        document.getElementById('capture-btn').style.display = 'inline-flex';
+        document.getElementById('submit-reg-btn').style.display = 'none';
+        document.getElementById('photo-counter').innerText = `Photo 1 of ${maxPhotos}`;
+        
+        // Reset preview boxes
+        for (let i = 1; i <= maxPhotos; i++) {
+            const box = document.getElementById(`preview-${i}`);
+            box.innerHTML = `<span style="font-size: 0.8rem; color: var(--text-secondary);">Photo ${i}</span>`;
+            document.getElementById(`step-dot-${i}`).classList.remove('active');
+        }
+        document.getElementById('step-dot-1').classList.add('active');
+        document.getElementById('capture-instructions').innerText = "Center your face in the oval and look straight at the camera.";
+    }
+
+    function capturePhoto() {
+        if (photos.length >= maxPhotos) return;
+
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas dimensions to match video stream
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+
+        // Draw video frame to canvas (mirror image back to normal)
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        ctx.setTransform(1,0,0,1,0,0); // reset transform
+
+        // Convert canvas to Blob
+        canvas.toBlob((blob) => {
+            photos.push(blob);
+            const photoUrl = URL.createObjectURL(blob);
+            
+            const currentIdx = photos.length;
+            const previewBox = document.getElementById(`preview-${currentIdx}`);
+            previewBox.innerHTML = `<img src="${photoUrl}" alt="Photo Preview">`;
+
+            // Update UI indicators
+            if (currentIdx < maxPhotos) {
+                document.getElementById('photo-counter').innerText = `Photo ${currentIdx + 1} of ${maxPhotos}`;
+                document.getElementById(`step-dot-${currentIdx + 1}`).classList.add('active');
+                
+                // Change instruction text for variety to guide facial profiles
+                if (currentIdx === 1) {
+                    document.getElementById('capture-instructions').innerText = "Tilt your head slightly to the left.";
+                } else if (currentIdx === 2) {
+                    document.getElementById('capture-instructions').innerText = "Tilt your head slightly to the right.";
+                }
+            } else {
+                document.getElementById('photo-counter').innerText = `All photos captured!`;
+                document.getElementById('capture-btn').style.display = 'none';
+                document.getElementById('submit-reg-btn').style.display = 'block';
+                document.getElementById('capture-instructions').innerText = "Review your photos and click Complete Registration below.";
+                stopCamera();
+            }
+        }, 'image/jpeg', 0.9);
+    }
+
+    async function submitRegistration() {
+        const studentId = document.getElementById('student_id').value;
+        if (!studentId || photos.length < maxPhotos) return;
+
+        const formData = new FormData();
+        formData.append('student_id', studentId);
+        formData.append('image1', photos[0], 'photo1.jpg');
+        formData.append('image2', photos[1], 'photo2.jpg');
+        formData.append('image3', photos[2], 'photo3.jpg');
+
+        const submitBtn = document.getElementById('submit-reg-btn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Processing Face Encodings...`;
+
+        try {
+            const response = await fetch('/students/register', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+            if (response.ok) {
+                showAlert("Success! Your face profile has been registered. You can now mark daily attendance.", "success");
+                // Hide capture panel
+                document.getElementById('step-2-container').style.display = 'none';
+                // Remove the registered student from list
+                const select = document.getElementById('student_id');
+                select.remove(select.selectedIndex);
+            } else {
+                showAlert(data.detail || "Registration failed. Make sure a clear face is visible in all photos.", "error");
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i class="fa-solid fa-user-check"></i> Complete Registration`;
+                // Let student try again
+                resetPhotos();
+                startCamera();
+                document.getElementById('capture-btn').style.display = 'inline-flex';
+                document.getElementById('submit-reg-btn').style.display = 'none';
+            }
+        } catch (err) {
+            showAlert("Connection error: " + err.message, "error");
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = `<i class="fa-solid fa-user-check"></i> Complete Registration`;
+        }
+    }
+</script>
+{% endblock %}

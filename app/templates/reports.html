@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Reports - SmartAttendance{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h2 style="font-size: 1.75rem; margin-bottom: 0.5rem; background: linear-gradient(135deg, var(--text-primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+        Attendance Reports Dashboard
+    </h2>
+    <p style="color: var(--text-secondary); font-size: 0.95rem;">Export classroom attendance data and view history.</p>
+</div>
+
+<div class="dashboard-grid" style="grid-template-columns: 1fr;">
+    <div class="panel glass">
+        <div class="panel-header">
+            <h3 class="panel-title"><i class="fa-solid fa-list-check" style="color: var(--primary);"></i> Past Attendance Sessions</h3>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Course Code</th>
+                        <th>Course Name</th>
+                        <th>Time Range</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if sessions %}
+                        {% for s in sessions %}
+                        <tr>
+                            <td>{{ s.session_date.strftime("%Y-%m-%d") }}</td>
+                            <td><strong>{{ s.course.course_code }}</strong></td>
+                            <td>{{ s.course.course_name }}</td>
+                            <td>{{ s.start_time.strftime("%H:%M") }} - {{ s.end_time.strftime("%H:%M") }}</td>
+                            <td>
+                                <div style="display: flex; gap: 0.5rem;">
+                                    <a href="/reports/session/{{ s.id }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; border-radius: 4px;">
+                                        <i class="fa-solid fa-eye"></i> View Report
+                                    </a>
+                                    <a href="/reports/export/{{ s.id }}" class="btn btn-primary" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; border-radius: 4px;">
+                                        <i class="fa-solid fa-file-csv"></i> Export CSV
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 3rem 1rem;">
+                                <i class="fa-solid fa-clipboard-question" style="font-size: 2.5rem; margin-bottom: 1rem; color: var(--text-secondary);"></i>
+                                <p>No attendance sessions have been created yet.</p>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

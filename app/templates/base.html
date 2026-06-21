@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Face Recognition Attendance System{% endblock %}</title>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/main.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <nav class="glass-nav">
+        <div class="navbar">
+            <div class="logo">
+                <i class="fa-solid fa-face-recognition fa-beat-fade" style="--fa-beat-fade-opacity: 0.67; --fa-beat-fade-scale: 1.05;"></i>
+                <span>SmartAttendance</span>
+            </div>
+            <ul class="nav-links">
+                <li><a href="/" id="nav-dashboard"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="/reports" id="nav-reports"><i class="fa-solid fa-file-invoice"></i> Reports</a></li>
+                <li><a href="/attendance/register" id="nav-register" target="_blank"><i class="fa-solid fa-user-plus"></i> Register Face</a></li>
+                <li><a href="/attendance" id="nav-checkin" target="_blank"><i class="fa-solid fa-camera"></i> Student Check-in</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+
+    <script>
+        // Set active nav link based on current path
+        const path = window.location.pathname;
+        if (path === '/') {
+            document.getElementById('nav-dashboard').classList.add('active');
+        } else if (path.startsWith('/reports')) {
+            document.getElementById('nav-reports').classList.add('active');
+        } else if (path === '/attendance/register') {
+            document.getElementById('nav-register').classList.add('active');
+        } else if (path === '/attendance') {
+            document.getElementById('nav-checkin').classList.add('active');
+        }
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
